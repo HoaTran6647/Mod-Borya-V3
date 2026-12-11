@@ -102,6 +102,37 @@ final class BoryaMemoryStore {
         return out.toString();
     }
 
+    /** Finds the newest saved memory related to the current topic or message. */
+    static synchronized String recall(String message, String topic) {
+        load();
+        JsonArray memories = data.getAsJsonArray("memories");
+        String normalizedMessage = normalizeForSearch(message);
+        String normalizedTopic = normalizeForSearch(topic);
+        for (int i = memories.size() - 1; i >= 0; i--) {
+            try {
+                String memory = memories.get(i).getAsJsonObject().get("text").getAsString();
+                String normalizedMemory = normalizeForSearch(memory);
+                if ((!normalizedTopic.isBlank() && normalizedMemory.contains(normalizedTopic))
+                        || sharesKeyword(normalizedMessage, normalizedMemory)) return memory;
+            } catch (Exception ignored) { }
+        }
+        return str("lastMemory");
+    }
+
+    private static String normalizeForSearch(String value) {
+        if (value == null) return "";
+        return java.text.Normalizer.normalize(value.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static boolean sharesKeyword(String first, String second) {
+        if (first.isBlank() || second.isBlank()) return false;
+        for (String word : first.split(" ")) {
+            if (word.length() >= 4 && second.contains(word)) return true;
+        }
+        return false;
+    }
+
     static synchronized void adventure(String dimension, long day) {
         load(); String old = str("lastDimension");
         if (!old.equals(dimension)) {
@@ -145,3 +176,4 @@ final class BoryaMemoryStore {
     }
     private static int clamp(int value, int min, int max) { return Math.max(min, Math.min(max, value)); }
 }
+ 
