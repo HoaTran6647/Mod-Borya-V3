@@ -20,6 +20,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     private static final long SCAN_INTERVAL_MS = 750L;
     private static final long GREETING_DELAY_MS = 3_000L;
     private static final long REPLY_COOLDOWN_MS = 1_500L;
+    private static final long FOLLOW_UP_WINDOW_MS = 45_000L;
     private static final long EVENT_COOLDOWN_MS = 18_000L;
     private static final long AUTONOMOUS_MIN_MS = 95_000L;
     private static final long AUTONOMOUS_JITTER_MS = 65_000L;
@@ -32,6 +33,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     private static int previousHunger = -1;
     private static String previousDimension = "", lastLine = "";
     private static int conversationTurns;
+    private static String lastConversationTopic = "trò chuyện";
 
     @Override
     public void onInitializeClient() {
@@ -45,9 +47,13 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return;
         String message = normalize(rawMessage);
-        if (!addressesBorya(message) || !hasNearbyBorya(client)) return;
+        if (!hasNearbyBorya(client)) return;
 
         long now = System.currentTimeMillis();
+        boolean addressed = addressesBorya(message);
+        boolean continuingConversation = conversationTurns > 0
+                && now - lastPlayerMessageAt <= FOLLOW_UP_WINDOW_MS;
+        if (!addressed && !continuingConversation) return;
         if (now < nextReplyAt) return;
         nextReplyAt = now + REPLY_COOLDOWN_MS;
         lastPlayerMessageAt = now;
@@ -56,7 +62,10 @@ public final class BoryaNaturalClient implements ClientModInitializer {
 
         String playerName = client.player.getName().getString();
         BoryaMemoryStore.setPlayerName(playerName);
-        String topic = detectTopic(message);
+        String detectedTopic = detectTopic(message);
+        String topic = detectedTopic.equals("trò chuyện") && continuingConversation
+                ? lastConversationTopic : detectedTopic;
+        lastConversationTopic = topic;
         BoryaMemoryStore.conversation(topic);
         String reply = makeReply(message, topic, playerName);
         if (reply != null) say(client, reply);
@@ -186,6 +195,11 @@ public final class BoryaNaturalClient implements ClientModInitializer {
 
     private static String makeReply(String message, String topic, String playerName) {
         int bond = BoryaMemoryStore.relationship();
+        if (containsAny(message, "con nua", "ke tiep", "roi sao", "sao nua", "noi tiep", "y la", "that a", "vi sao")) {
+            String recalled = BoryaMemoryStore.recall(message, topic);
+            if (!recalled.isBlank()) return "À, chuyện chúng ta đang nói là " + recalled + ". Chủ nhân muốn nghe thêm thì tôi vẫn đang nghe đây!";
+            return "Ý chủ nhân là muốn tôi nói rõ hơn về " + topic + " phải không? Tôi đang nghe đây.";
+        }
         if (containsAny(message, "chao", "hello", "hi", "hey"))
             return pick("Chào " + playerName + "! Tôi đây. Tai vẫn dựng, bụng vẫn đói, tinh thần đang tải.",
                     "Hôm nay ta định làm chuyện vĩ đại gì... ngoài việc sống sót?", "Tôi đã sẵn sàng. À, sẵn sàng sau khi ăn nhẹ.");
