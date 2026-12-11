@@ -38,7 +38,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BoryaMemoryStore.load();
-        ClientSendMessageEvents.CHAT.register(BoryaNaturalClient::onPlayerChat);
+        ClientSendMessageEvents.ALLOW_CHAT.register(msg -> { onPlayerChat(msg); return true; });
         ClientTickEvents.END_CLIENT_TICK.register(BoryaNaturalClient::onClientTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BoryaMemoryStore.save());
     }
@@ -286,7 +286,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         return false;
     }
     private static String normalize(String value) {
-        return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+        return Normalizer.normalize(value.toLowerCase(Locale.ROOT).replace('đ', 'd'), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
     }
     private static String pick(String... choices) {
