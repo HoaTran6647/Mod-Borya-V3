@@ -1,8 +1,8 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.fabricmc.net/' }
-        gradlePluginPortal()
+        maven { url = 'https://googleapis.com' }
+        maven { url = 'https://fabricmc.net' }
         mavenCentral()
+        gradlePluginPortal()
     }
 }
-rootProject.name = 'Mod-Bo-Natural-1.3.0'
