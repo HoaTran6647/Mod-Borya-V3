@@ -48,6 +48,8 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return;
         String message = normalize(rawMessage);
         if (!hasNearbyBorya(client)) return;
+        if (containsAny(message, "chat go", "don go", "dao mo", "dao da", "di san", "cau ca", "trong trot", "lam ruong", "chan nuoi", "xay nha", "nau an", "ve nha", "dung yen", "di theo", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return;
+
 
         long now = System.currentTimeMillis();
         boolean addressed = addressesBorya(message);
@@ -183,7 +185,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     private static boolean isBoryaEntity(Entity entity) {
         // Verified against the supplied mcfriend 1.5.1 JAR: net.donila.friend.entity.BoryaEntity.
         for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName().equals("net.donila.friend.entity.BoryaEntity")) return true;
+            if (type.getSimpleName().equals("BoryaEntity")) return true;
         }
         return false;
     }
@@ -238,10 +240,10 @@ public final class BoryaNaturalClient implements ClientModInitializer {
             return pick("Có lần tôi thấy một con creeper nhìn chủ nhân. Tôi nghĩ nó muốn kết bạn. Rồi nó phát nổ. Tình bạn thật khó hiểu.",
                     "Tôi từng định đếm sao trên trời, nhưng ngủ quên ở ngôi sao thứ ba.",
                     "Bí mật nhé: mỗi lần chủ nhân đào quặng, tôi cũng đang tìm kho báu. Kho báu ấy tên là cá.");
-        if (topic.equals("exploration")) return "Khám phá à? Tôi thích những nơi mới. Nhưng nhớ đánh dấu đường về nhé.";
-        if (topic.equals("danger")) return "Cứ bình tĩnh và quan sát xung quanh. Tôi sẽ ở cạnh chủ nhân.";
-        if (topic.equals("mining")) return "Đào mỏ thì nhớ mang đuốc và để ý đường về. Tôi không muốn phải tìm chủ nhân trong bóng tối.";
-        if (topic.equals("building")) return "Xây nhà à? Tôi phụ trách kiểm tra chất lượng... và nằm thử chiếc giường.";
+        if (topic.equals("phiêu lưu")) return "Khám phá à? Tôi thích những nơi mới. Nhưng nhớ đánh dấu đường về nhé.";
+        if (topic.equals("nguy hiểm")) return "Cứ bình tĩnh và quan sát xung quanh. Tôi sẽ ở cạnh chủ nhân.";
+        if (topic.equals("khai khoáng")) return "Đào mỏ thì nhớ mang đuốc và để ý đường về. Tôi không muốn phải tìm chủ nhân trong bóng tối.";
+        if (topic.equals("xây dựng")) return "Xây nhà à? Tôi phụ trách kiểm tra chất lượng... và nằm thử chiếc giường.";
         if (conversationTurns % 5 == 0) return "Nói chuyện với chủ nhân vui thật. Tôi vừa lưu thêm một kỷ niệm đấy.";
         return pick("Ừm, tôi đang nghe. Nói tiếp đi, tôi đang cố hiểu theo cách của một chú mèo.",
                 "Thú vị đấy! Tôi cần thêm chút thời gian suy nghĩ. Và một chút cá.",
