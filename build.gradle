@@ -11,9 +11,11 @@ base {
 }
 
 repositories {
-    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://googleapis.com' }
+    maven { url = 'https://fabricmc.net' }
     mavenCentral()
 }
+
 
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
