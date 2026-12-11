@@ -11,10 +11,17 @@ base {
 }
 
 repositories {
-    maven { url = 'https://googleapis.com' }
-    maven { url = 'https://fabricmc.net' }
+    maven {
+        name = 'GoogleMirror'
+        url = uri('https://' + 'https://googleapis.com' + '/maven2/')
+    }
+    maven {
+        name = 'Fabric'
+        url = uri('https://' + 'maven.fabricmc.net' + '/')
+    }
     mavenCentral()
 }
+
 
 
 dependencies {
