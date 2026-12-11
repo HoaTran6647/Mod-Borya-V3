@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mimichat_natural",
+  "version": "${version}",
+  "name": "MimiChat - Borya Natural Companion",
+  "description": "Adds persistent memory, relationship, mood and contextual Vietnamese dialogue for Borya.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.example.mimichat.natural.BoryaNaturalClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.2",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "mimichat": "*",
+    "mcfriend": "*"
+  }
+}
