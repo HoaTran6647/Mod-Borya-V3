@@ -50,7 +50,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return true;
         String message = normalize(rawMessage);
         if (!hasNearbyBorya(client)) return true;
-        if (containsAny(message, "chat go", "don go", "dao mo", "dao da", "di san", "cau ca", "trong trot", "lam ruong", "chan nuoi", "xay nha", "nau an", "ve nha", "dung yen", "di theo", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return true;
+        if (containsAny(message, "chat go", "chat cay", "don go", "don cay", "lay go", "dao mo", "dao da", "khai khoang", "di san", "kiem an", "san ban", "cau ca", "bat ca", "trong trot", "trong cay", "lam ruong", "gieo hat", "thu hoach", "chan nuoi", "cho an", "xay nha", "xay dung", "nau an", "nuong thit", "bao ve", "canh gac", "cat do", "bo vao ruong", "ve nha", "dung yen", "dung lai", "di theo", "theo minh", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return true;
 
 
         long now = System.currentTimeMillis();
@@ -288,10 +288,14 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     private static boolean addressesBorya(String message) {
         return containsAny(message, "borya", "boria", "bo rya", "bor ya", "боря");
     }
-    private static boolean containsAny(String text, String... terms) {
-        for (String term : terms) if (text.contains(term)) return true;
+        private static boolean containsAny(String text, String... terms) {
+        String padded = " " + text + " ";
+        for (String term : terms) {
+            if (padded.contains(" " + term + " ")) return true;
+        }
         return false;
     }
+
     private static String normalize(String value) {
         return Normalizer.normalize(value.toLowerCase(Locale.ROOT).replace('đ', 'd'), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
