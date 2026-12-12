@@ -31,7 +31,8 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     private static boolean boryaNearby, greetedThisSession, hadLowHealth, wasInDanger, wasSprinting;
     private static float previousHealth = -1.0f;
     private static int previousHunger = -1;
-    private static String previousDimension = "", lastLine = "";
+    private static String previousDimension = "", previousBiome = "", lastLine = "";
+    private static long lastLoggedDay = -1L;
     private static int conversationTurns;
     private static String lastConversationTopic = "trò chuyện";
 
@@ -50,12 +51,21 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return true;
         String message = normalize(rawMessage);
         if (!hasNearbyBorya(client)) return true;
-        if (containsAny(message, "chat go", "chat cay", "don go", "don cay", "lay go", "dao mo", "dao da", "khai khoang", "di san", "kiem an", "san ban", "cau ca", "bat ca", "trong trot", "trong cay", "lam ruong", "gieo hat", "thu hoach", "chan nuoi", "cho an", "xay nha", "xay dung", "nau an", "nuong thit", "bao ve", "canh gac", "cat do", "bo vao ruong", "ve nha", "dung yen", "dung lai", "di theo", "theo minh", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return true;
 
+        // Tự động ghi nhận kỷ niệm khi người chơi giao việc hoặc dẫn đường (rồi nhường lệnh cho Mod-Bo xử lý)
+        if (containsAny(message, "chat go", "chat cay", "don go", "don cay", "lay go", "dao mo", "dao da", "khai khoang", "di san", "kiem an", "san ban", "cau ca", "bat ca", "trong trot", "trong cay", "lam ruong", "gieo hat", "thu hoach", "chan nuoi", "cho an", "xay nha", "xay dung", "nau an", "nuong thit", "bao ve", "canh gac", "cat do", "bo vao ruong", "ve nha", "dung yen", "dung lai", "di theo", "theo minh", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) {
+            if (addressesBorya(message)) {
+                String cleanTask = rawMessage.replaceFirst("(?i)^borya[,:\\s]*", "").trim();
+                if (!cleanTask.isEmpty()) {
+                    BoryaMemoryStore.remember("Cùng chủ nhân thực hiện: " + cleanTask + ".");
+                }
+            }
+            return true;
+        }
 
         long now = System.currentTimeMillis();
         boolean addressed = addressesBorya(message);
-        boolean continuingConversation = conversationTurns > 0
+        boolean continuingConversation = addressed && conversationTurns > 0
                 && now - lastPlayerMessageAt <= FOLLOW_UP_WINDOW_MS;
         if (!addressed && !continuingConversation) return true;
         if (now < nextReplyAt) return true;
@@ -66,19 +76,36 @@ public final class BoryaNaturalClient implements ClientModInitializer {
 
         String playerName = client.player.getName().getString();
         BoryaMemoryStore.setPlayerName(playerName);
+
+        // Tính năng "Ghi 1 được nhiều": Người chơi chủ động dặn Borya ghi nhớ bất kỳ điều gì
+        String customNote = extractCustomMemory(rawMessage);
+        if (customNote != null) {
+            BoryaMemoryStore.remember("Chủ nhân dặn nhớ: " + customNote);
+            BoryaMemoryStore.save();
+            client.player.sendMessage(Text.literal("<" + playerName + "> " + rawMessage), false);
+            say(client, "Ghi sổ mèo rồi nhé! Tôi sẽ nhớ kỹ chuyện \"" + customNote + "\" này.");
+            return false;
+        }
+
         String detectedTopic = detectTopic(message);
         String topic = detectedTopic.equals("trò chuyện") && continuingConversation
                 ? lastConversationTopic : detectedTopic;
         lastConversationTopic = topic;
         BoryaMemoryStore.conversation(topic);
         String reply = makeReply(message, topic, playerName);
-                if (reply != null) {
+        if (reply != null) {
             client.player.sendMessage(Text.literal("<" + playerName + "> " + rawMessage), false);
             say(client, reply);
             return false;
         }
         return true;
+    }
 
+    private static String extractCustomMemory(String raw) {
+        String lower = normalize(raw);
+        if (!containsAny(lower, "nho la", "ghi nho", "dung quen", "luu ky niem", "nho giup")) return null;
+        String cleaned = raw.replaceFirst("(?i)^.*?(nhớ là|nho la|ghi nhớ|ghi nho|đừng quên|dung quen|lưu kỷ niệm|lưu kỉ niệm|nhớ giúp|nho giup)[:\\s,-]*", "").trim();
+        return cleaned.length() >= 3 ? cleaned : null;
     }
 
     private static void onClientTick(MinecraftClient client) {
@@ -89,7 +116,6 @@ public final class BoryaNaturalClient implements ClientModInitializer {
 
         boolean found = hasNearbyBorya(client);
         if (!found) {
-            if (boryaNearby) BoryaMemoryStore.remember("Borya và chủ nhân tạm thời đi xa nhau.");
             boryaNearby = false;
             firstSeenAt = 0L;
             previousHealth = -1.0f;
@@ -112,8 +138,20 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         }
 
         String dimension = client.world.getRegistryKey().getValue().toString();
-        long day = client.world.getTimeOfDay() / 24_000L;
+        long day = (client.world.getTimeOfDay() / 24_000L) + 1L;
         BoryaMemoryStore.adventure(dimension, day);
+
+        // Tự động ghi nhật ký khi sang ngày mới hoặc đặt chân tới vùng đất (Biome) mới
+        String biome = client.world.getBiome(client.player.getBlockPos()).getKey()
+                .map(k -> k.getValue().getPath().replace('_', ' ')).orElse("");
+        if (day != lastLoggedDay) {
+            lastLoggedDay = day;
+            BoryaMemoryStore.remember("Ngày thứ " + day + " đồng hành cùng chủ nhân" + (biome.isEmpty() ? "." : " tại vùng " + biome + "."));
+        } else if (!biome.isEmpty() && !biome.equals(previousBiome)) {
+            BoryaMemoryStore.remember("Đặt chân tới vùng đất mới: " + biome + " (Ngày " + day + ").");
+        }
+        previousBiome = biome;
+
         observeEvents(client, now, dimension);
         previousDimension = dimension;
 
@@ -141,6 +179,8 @@ public final class BoryaNaturalClient implements ClientModInitializer {
             lastPlayerMessageAt = now;
         }
     }
+
+        
 
     private static void observeEvents(MinecraftClient client, long now, String dimension) {
         float health = client.player.getHealth();
@@ -228,7 +268,7 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         }
         if (containsAny(message, "ten toi", "ten minh", "toi ten gi", "nho ten"))
             return "Chủ nhân là " + playerName + ". Tôi nhớ chứ! Mèo có thể quên bữa sáng, nhưng không quên đồng đội.";
-        if (containsAny(message, "ban nho", "nho gi", "ky niem", "lan truoc"))
+        if (containsAny(message, "ban nho", "nho gi", "ky niem", "ki niem", "lan truoc"))
             return BoryaMemoryStore.memorySummary();
         if (containsAny(message, "quan he", "ban be", "than thiet", "tin toi"))
             return "Tôi nghĩ chúng ta là " + BoryaMemoryStore.relationshipDescription() + ". Độ thân thiết: " + bond + "/100. Đừng để con số đó làm chủ nhân kiêu ngạo nhé!";
