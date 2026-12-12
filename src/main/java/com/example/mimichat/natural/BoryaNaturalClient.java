@@ -40,25 +40,25 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         BoryaMemoryStore.load();
         net.minecraft.util.Identifier firstPhase = net.minecraft.util.Identifier.of("mimichat_natural", "first");
         ClientSendMessageEvents.ALLOW_CHAT.addPhaseOrdering(firstPhase, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
-        ClientSendMessageEvents.ALLOW_CHAT.register(firstPhase, msg -> { onPlayerChat(msg); return true; });
+        ClientSendMessageEvents.ALLOW_CHAT.register(firstPhase, BoryaNaturalClient::onPlayerChat);
         ClientTickEvents.END_CLIENT_TICK.register(BoryaNaturalClient::onClientTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BoryaMemoryStore.save());
     }
 
-    private static void onPlayerChat(String rawMessage) {
+    private static boolean onPlayerChat(String rawMessage) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return;
+        if (client.player == null || client.world == null || rawMessage == null || rawMessage.isBlank()) return true;
         String message = normalize(rawMessage);
-        if (!hasNearbyBorya(client)) return;
-        if (containsAny(message, "chat go", "don go", "dao mo", "dao da", "di san", "cau ca", "trong trot", "lam ruong", "chan nuoi", "xay nha", "nau an", "ve nha", "dung yen", "di theo", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return;
+        if (!hasNearbyBorya(client)) return true;
+        if (containsAny(message, "chat go", "don go", "dao mo", "dao da", "di san", "cau ca", "trong trot", "lam ruong", "chan nuoi", "xay nha", "nau an", "ve nha", "dung yen", "di theo", "tim lang", "tim ham mo", "phieu luu", "dan duong", "dung dan", "bao xa", "sap toi chua")) return true;
 
 
         long now = System.currentTimeMillis();
         boolean addressed = addressesBorya(message);
         boolean continuingConversation = conversationTurns > 0
                 && now - lastPlayerMessageAt <= FOLLOW_UP_WINDOW_MS;
-        if (!addressed && !continuingConversation) return;
-        if (now < nextReplyAt) return;
+        if (!addressed && !continuingConversation) return true;
+        if (now < nextReplyAt) return true;
         nextReplyAt = now + REPLY_COOLDOWN_MS;
         lastPlayerMessageAt = now;
         nextAutonomousAt = now + AUTONOMOUS_MIN_MS;
@@ -72,7 +72,13 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         lastConversationTopic = topic;
         BoryaMemoryStore.conversation(topic);
         String reply = makeReply(message, topic, playerName);
-        if (reply != null) say(client, reply);
+                if (reply != null) {
+            client.player.sendMessage(Text.literal("<" + playerName + "> " + rawMessage), false);
+            say(client, reply);
+            return false;
+        }
+        return true;
+
     }
 
     private static void onClientTick(MinecraftClient client) {
@@ -161,8 +167,10 @@ public final class BoryaNaturalClient implements ClientModInitializer {
             BoryaMemoryStore.remember("Chúng ta vừa chuyển sang " + dimension + ".");
             event(client, now, "Ồ, một nơi mới! Tôi sẽ ghi nhớ chuyến đi này. Hy vọng nơi này có cá.");
         }
-        if (sprinting && !wasSprinting && RANDOM.nextBoolean())
-            event(client, now, "Chủ nhân chạy nhanh quá! Tôi có bốn chân, nhưng không có thanh thể lực vô hạn đâu!");
+        double distSq = client.world.getOtherEntities(client.player, client.player.getBoundingBox().expand(BORYA_RANGE), BoryaNaturalClient::isBoryaEntity)
+        .stream().mapToDouble(e -> e.squaredDistanceTo(client.player)).min().orElse(0.0);
+        if (sprinting && distSq > 144.0 && now - lastEventAt >= 120_000L)
+        event(client, now, "Chủ nhân chạy nhanh quá! Đợi tôi với, tôi có bốn chân nhưng không có thanh thể lực vô hạn đâu!");
 
         wasInDanger = danger;
         wasSprinting = sprinting;
@@ -247,10 +255,8 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         if (topic.equals("khai khoáng")) return "Đào mỏ thì nhớ mang đuốc và để ý đường về. Tôi không muốn phải tìm chủ nhân trong bóng tối.";
         if (topic.equals("xây dựng")) return "Xây nhà à? Tôi phụ trách kiểm tra chất lượng... và nằm thử chiếc giường.";
         if (conversationTurns % 5 == 0) return "Nói chuyện với chủ nhân vui thật. Tôi vừa lưu thêm một kỷ niệm đấy.";
-        return pick("Ừm, tôi đang nghe. Nói tiếp đi, tôi đang cố hiểu theo cách của một chú mèo.",
-                "Thú vị đấy! Tôi cần thêm chút thời gian suy nghĩ. Và một chút cá.",
-                "Tôi chưa chắc hiểu hết, nhưng tôi vẫn ở phe của chủ nhân.",
-                "Bộ não mèo tuy nhỏ nhưng có tổ chức. Cứ kể tiếp đi!");
+        return null;
+
     }
 
     private static String chooseContextualRemark(MinecraftClient client) {
@@ -263,7 +269,6 @@ public final class BoryaNaturalClient implements ClientModInitializer {
         long time = client.world.getTimeOfDay() % 24_000L;
         if (time >= 13_000L && time <= 22_000L) return pick("Trời tối rồi. Đi cạnh tôi nhé, bóng đêm thường có nhiều thứ không thân thiện.", "Ban đêm là thời điểm tuyệt vời để... ở gần nguồn sáng.");
         if (hasNearbyHostile(client, 9.0)) return "Có thứ không thân thiện ở gần! Tôi sẽ cảnh giác. Chủ nhân cũng vậy nhé.";
-        if (client.player.isSprinting()) return pick("Chạy chậm thôi! Tôi có bốn chân nhưng không có vô hạn thể lực.", "Chủ nhân chạy như bị creeper đuổi vậy. À... có bị thật không?");
         if (BoryaMemoryStore.relationship() >= 25 && RANDOM.nextInt(4) == 0)
             return pick("Chúng ta đã đi cùng nhau khá lâu rồi nhỉ? Tôi thấy vui vì có đồng đội như chủ nhân.", "Tôi bắt đầu quen với những chuyến đi cùng chủ nhân. Đừng kể ai câu sến súa này.");
         if (RANDOM.nextInt(5) == 0)
