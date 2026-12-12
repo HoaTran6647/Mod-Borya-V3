@@ -38,7 +38,9 @@ public final class BoryaNaturalClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BoryaMemoryStore.load();
-        ClientSendMessageEvents.ALLOW_CHAT.register(msg -> { onPlayerChat(msg); return true; });
+        net.minecraft.util.Identifier firstPhase = net.minecraft.util.Identifier.of("mimichat_natural", "first");
+        ClientSendMessageEvents.ALLOW_CHAT.addPhaseOrdering(firstPhase, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        ClientSendMessageEvents.ALLOW_CHAT.register(firstPhase, msg -> { onPlayerChat(msg); return true; });
         ClientTickEvents.END_CLIENT_TICK.register(BoryaNaturalClient::onClientTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BoryaMemoryStore.save());
     }
